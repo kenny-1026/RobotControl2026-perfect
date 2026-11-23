@@ -180,8 +180,8 @@ public final class Constants {
 
     // ── PID 初始值 (Slot 0, VelocityVoltage) ──
     // ⚠ 透過 Shuffleboard TunableNumber 可即時調參，這裡是開機預設值
-    public static final double kDefaultKV = 0.1;//0404
-    public static final double kDefaultKP = 0.3;// 0404
+    public static final double kDefaultKV = 0.12;//0404
+    public static final double kDefaultKP = 0.0;// 0404
     public static final double kDefaultKI = 0.0;
     public static final double kDefaultKD = 0.0;
     public static final double kDefaultKS = 0.0;
@@ -226,8 +226,8 @@ public final class Constants {
     public static final int kFollowerMotorID = 35;
 
     // ── 速度目標 (RPS) ──
-    public static final double kIntakeTargetRps = 70.0; // 75 -> 35
-    public static final double kOuttakeTargetRps = -70.0;
+    public static final double kIntakeTargetRps = 40.0; // 75 -> 35
+    public static final double kOuttakeTargetRps = -40.0;
 
     // ── PID 初始值 (Slot 0, VelocityVoltage) ──
     public static final double kDefaultKV = 0.12;
