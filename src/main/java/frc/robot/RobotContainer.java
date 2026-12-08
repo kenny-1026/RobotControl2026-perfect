@@ -11,8 +11,11 @@ import frc.robot.commands.ManualDrive;
 import frc.robot.commands.AutoAimAndShoot;
 import frc.robot.subsystems.IntakeArmSubsystem;
 import frc.robot.subsystems.IntakeRollerSubsystem;
+import frc.robot.subsystems.LightPollution;
 import frc.robot.subsystems.Swerve;
 import frc.robot.subsystems.TransportSubsystem;
+import frc.robot.subsystems.LightPollution;   
+import edu.wpi.first.wpilibj.util.Color;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import static edu.wpi.first.units.Units.*;
@@ -43,6 +46,9 @@ import com.pathplanner.lib.auto.NamedCommands;
 import frc.robot.subsystems.ShooterSubsystem;
 import frc.robot.util.ShuffleboardManager;
 
+import frc.robot.subsystems.LightPollution;
+import edu.wpi.first.wpilibj.util.Color;
+
 import java.util.logging.Logger;
 
 import com.ctre.phoenix6.SignalLogger;
@@ -69,6 +75,9 @@ public class RobotContainer {
                         shuffleboardManager.getIntakeRollerTab());
         private final TransportSubsystem transport = new TransportSubsystem();
         private final IntakeArmSubsystem intakeArm = new IntakeArmSubsystem();
+        
+        // 假設燈條接在 PWM Port 0，總共有 60 顆 LED（請依實際接線修改）
+        private final LightPollution ledSubsystem = new LightPollution(9, 7);
 
         private Command autoCommand;
 
@@ -112,6 +121,8 @@ public class RobotContainer {
 
         public RobotContainer() {
                 SignalLogger.enableAutoLogging(false);
+                
+                ledSubsystem.setModeScanner(Color.kWhite, 0, 7, 2); // ⬅讓白色光束只在第 1 顆 ~ 第 7 顆 LED 之間來回搜尋，光束寬度 3 顆
 
                 // ═══════════════ Shuffleboard 初始化 ═══════════════
                 swerve.setupShuffleboardTab(shuffleboardManager.getSwerveTab());
@@ -251,25 +262,49 @@ public class RobotContainer {
                 // - 若同時按 A + LB，兩者會同時控制底盤打架
                 // → 解法：Drive2Tag 綁定時額外 require shooter+transport，讓 scheduler 自動互斥
 
-                // 手動射擊：按住左緩衝鍵 (Left Bumper) 時直接設定射手速度為 45 RPS，達速後啟動 Transport 送球；放開時強制停止射手
+                //--------------------------------原本左緩衝鍵--------------------------------
+                // driverController.leftBumper().whileTrue(
+                //                 Commands.parallel(
+                //                                 // 1. 讓 Shooter 馬達直接設定為 45 RPS (使用你寫好的 setTargetVelocity 方法)
+                //                                 Commands.run(() -> shooterSubsystem.setTargetVelocity(40.0),
+                //                                                 shooterSubsystem),
+
+                //                                 // 2. 監控轉速，達速後啟動 Transport 馬達送球
+                //                                 Commands.sequence(
+                //                                                 // 優雅地使用你的 isAtSpeed 方法：等待轉速達到 45 (容許誤差 2.0 RPS)
+                //                                                 Commands.waitUntil(() -> shooterSubsystem
+                //                                                                 .isAtSpeed(40.0, 2.0)),
+                //                                                 // 轉速到了，直接呼叫你寫好的 Transport Command 送球！
+                //                                                 transport.sys_runTransport()))
+                //                                 .finallyDo(() -> {
+                //                                         // 3. 安全防呆：只要放開左緩衝鍵，強制停止射手
+                //                                         shooterSubsystem.stopShooter();
+                //                                         // (註：transport.sys_runTransport() 放開時會自己停，所以這裡不用多寫)
+                //                                 }));
+                //--------------------------------原本左緩衝鍵--------------------------------
+                
+                //--------------------------------加特效--------------------------------
                 driverController.leftBumper().whileTrue(
                                 Commands.parallel(
-                                                // 1. 讓 Shooter 馬達直接設定為 45 RPS (使用你寫好的 setTargetVelocity 方法)
+                                                // 1. 讓 Shooter 馬達直接設定為 40 RPS
                                                 Commands.run(() -> shooterSubsystem.setTargetVelocity(40.0),
                                                                 shooterSubsystem),
 
                                                 // 2. 監控轉速，達速後啟動 Transport 馬達送球
                                                 Commands.sequence(
-                                                                // 優雅地使用你的 isAtSpeed 方法：等待轉速達到 45 (容許誤差 2.0 RPS)
                                                                 Commands.waitUntil(() -> shooterSubsystem
                                                                                 .isAtSpeed(40.0, 2.0)),
-                                                                // 轉速到了，直接呼叫你寫好的 Transport Command 送球！
-                                                                transport.sys_runTransport()))
+                                                                transport.sys_runTransport()),
+
+                                                // 3. ⬇️ 新增：按住期間讓燈條閃爍紅燈
+                                                Commands.runOnce(() -> ledSubsystem.setModeSolidBlink(Color.kRed),
+                                                                ledSubsystem))
                                                 .finallyDo(() -> {
-                                                        // 3. 安全防呆：只要放開左緩衝鍵，強制停止射手
+                                                        // 4. 放開按鍵時：強制停止射手，並將燈條切回 SCANNER 模式
                                                         shooterSubsystem.stopShooter();
-                                                        // (註：transport.sys_runTransport() 放開時會自己停，所以這裡不用多寫)
+                                                        ledSubsystem.setModeScanner(Color.kWhite, 0, 7, 2); // ⬅️ 新增這行
                                                 }));
+                //--------------------------------加特效--------------------------------                                
 
                 // Drive2Tag：按住 A 鍵自動對位 AprilTag
                 // 額外 require shooter + transport → 若 AutoAimAndShoot 正在運行會被自動取消
